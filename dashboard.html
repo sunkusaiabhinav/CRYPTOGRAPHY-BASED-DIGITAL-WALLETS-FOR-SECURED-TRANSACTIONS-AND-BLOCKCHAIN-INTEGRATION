@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blockchain Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        }
+        .card {
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <header class="bg-gradient-to-r from-blue-600 to-purple-700 text-white p-6 shadow-md">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-3xl font-bold">🔗 Blockchain Explorer</h1>
+            <div class="space-x-4">
+                <button id="newTransactionBtn" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg transition">
+                    New Transaction
+                </button>
+                <button id="mineBlockBtn" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg transition">
+                    Mine Block
+                </button>
+                <button id="validateBlockchainBtn" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition">
+                    Validate Blockchain
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8 flex-grow">
+        <div class="grid md:grid-cols-2 gap-8">
+            <!-- Pending Transactions -->
+            <div class="bg-white rounded-xl shadow-lg p-6 card">
+                <h2 class="text-2xl font-semibold mb-4 text-blue-700">Pending Transactions</h2>
+                <div id="pendingTransactions" class="space-y-3">
+                    {{ pending_transactions_html | safe }}
+                </div>
+            </div>
+
+            <!-- Blockchain Blocks -->
+            <div class="bg-white rounded-xl shadow-lg p-6 card">
+                <h2 class="text-2xl font-semibold mb-4 text-purple-700">Blockchain Blocks</h2>
+                <div id="blockchainBlocks" class="space-y-3 max-h-96 overflow-y-auto">
+                    {{ blocks_html | safe }}
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- New Transaction Modal -->
+    <div id="transactionModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl p-8 w-96 shadow-2xl">
+            <h2 class="text-2xl font-bold mb-6 text-blue-700">Create Transaction</h2>
+            <form id="transactionForm" class="space-y-4">
+                <input type="text" id="sender" placeholder="Sender" required class="w-full p-3 border rounded-lg">
+                <input type="text" id="receiver" placeholder="Receiver" required class="w-full p-3 border rounded-lg">
+                <input type="number" id="amount" placeholder="Amount" required class="w-full p-3 border rounded-lg">
+                <div class="flex space-x-4">
+                    <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-lg transition">
+                        Send Transaction
+                    </button>
+                    <button type="button" id="closeModalBtn" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 p-3 rounded-lg transition">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Transaction Details Modal -->
+    <div id="transactionDetailsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl p-8 w-96 shadow-2xl">
+            <h2 class="text-2xl font-bold mb-6 text-blue-700">Transaction Details</h2>
+            <div id="transactionDetailsContent" class="space-y-4">
+                <!-- Transaction details will be dynamically populated here -->
+            </div>
+            <button id="closeTransactionDetailsBtn" class="mt-6 w-full bg-gray-200 hover:bg-gray-300 text-gray-800 p-3 rounded-lg transition">
+                Close
+            </button>
+        </div>
+    </div>
+
+    <!-- Block Transactions Modal -->
+    <div id="blockTransactionsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl p-8 w-96 shadow-2xl">
+            <h2 class="text-2xl font-bold mb-6 text-purple-700">Block Transactions</h2>
+            <div id="blockTransactionsContent" class="space-y-4">
+                <!-- Block transactions will be dynamically populated here -->
+            </div>
+            <button id="closeBlockTransactionsBtn" class="mt-6 w-full bg-gray-200 hover:bg-gray-300 text-gray-800 p-3 rounded-lg transition">
+                Close
+            </button>
+        </div>
+    </div>
+
+    <footer class="bg-gray-800 text-white p-4 text-center">
+        <p>© 2024 Blockchain Explorer | Powered by Flask</p>
+    </footer>
+
+    <script>
+        // Modal Elements
+        const transactionDetailsModal = document.getElementById('transactionDetailsModal');
+        const transactionDetailsContent = document.getElementById('transactionDetailsContent');
+        const closeTransactionDetailsBtn = document.getElementById('closeTransactionDetailsBtn');
+
+        const blockTransactionsModal = document.getElementById('blockTransactionsModal');
+        const blockTransactionsContent = document.getElementById('blockTransactionsContent');
+        const closeBlockTransactionsBtn = document.getElementById('closeBlockTransactionsBtn');
+
+        // Function to show transaction details
+        function showTransactionDetails(transaction) {
+            transactionDetailsContent.innerHTML = `
+                <div class="space-y-2">
+                    <p><strong>Transaction ID:</strong> ${transaction.id}</p>
+                    <p><strong>Sender:</strong> ${transaction.sender}</p>
+                    <p><strong>Receiver:</strong> ${transaction.receiver}</p>
+                    <p><strong>Amount:</strong> ${transaction.amount}</p>
+                    <p><strong>Timestamp:</strong> ${transaction.timestamp}</p>
+                </div>
+            `;
+            transactionDetailsModal.classList.remove('hidden');
+            transactionDetailsModal.classList.add('flex');
+        }
+
+        // Function to show block transactions
+        function showBlockTransactions(transactions) {
+            if (transactions.length === 0) {
+                blockTransactionsContent.innerHTML = '<p class="text-center text-gray-500">No transactions in this block</p>';
+            } else {
+                blockTransactionsContent.innerHTML = transactions.map(tx => `
+                    <div class="bg-blue-50 p-3 rounded-lg">
+                        <p><strong>Transaction ID:</strong> ${tx.id}</p>
+                        <p><strong>Sender:</strong> ${tx.sender}</p>
+                        <p><strong>Receiver:</strong> ${tx.receiver}</p>
+                        <p><strong>Amount:</strong> ${tx.amount}</p>
+                        <p><strong>Timestamp:</strong> ${tx.timestamp}</p>
+                    </div>
+                `).join('');
+            }
+            blockTransactionsModal.classList.remove('hidden');
+            blockTransactionsModal.classList.add('flex');
+        }
+
+        // Close modals
+        closeTransactionDetailsBtn.addEventListener('click', () => {
+            transactionDetailsModal.classList.remove('flex');
+            transactionDetailsModal.classList.add('hidden');
+        });
+
+        closeBlockTransactionsBtn.addEventListener('click', () => {
+            blockTransactionsModal.classList.remove('flex');
+            blockTransactionsModal.classList.add('hidden');
+        });
+
+        // Event listeners for showing details
+        document.addEventListener('click', async (e) => {
+            // Transaction details
+            if (e.target.classList.contains('transaction-details-btn')) {
+                const transactionIndex = e.target.getAttribute('data-index');
+                try {
+                    const response = await fetch(`/transaction/${transactionIndex}`);
+                    const transaction = await response.json();
+                    showTransactionDetails(transaction);
+                } catch (error) {
+                    console.error('Error fetching transaction details:', error);
+                    alert('Failed to fetch transaction details');
+                }
+            }
+
+            // Block transactions
+            if (e.target.classList.contains('block-transactions-btn')) {
+                const blockIndex = e.target.getAttribute('data-block-index');
+                try {
+                    const response = await fetch(`/block/${blockIndex}/transactions`);
+                    const transactions = await response.json();
+                    showBlockTransactions(transactions);
+                } catch (error) {
+                    console.error('Error fetching block transactions:', error);
+                    alert('Failed to fetch block transactions');
+                }
+            }
+        });
+
+        // New Transaction Modal Handling
+        const newTransactionBtn = document.getElementById('newTransactionBtn');
+        const transactionModal = document.getElementById('transactionModal');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const transactionForm = document.getElementById('transactionForm');
+
+        // Open New Transaction Modal
+        newTransactionBtn.addEventListener('click', () => {
+            transactionModal.classList.remove('hidden');
+            transactionModal.classList.add('flex');
+        });
+
+        // Close New Transaction Modal
+        closeModalBtn.addEventListener('click', () => {
+            transactionModal.classList.remove('flex');
+            transactionModal.classList.add('hidden');
+        });
+
+        // Submit Transaction
+        transactionForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const sender = document.getElementById('sender').value;
+            const receiver = document.getElementById('receiver').value;
+            const amount = document.getElementById('amount').value;
+
+            try {
+                const response = await fetch('/send', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ sender, receiver, amount })
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    alert('Transaction added successfully!');
+                    // Close modal and optionally refresh the page or update UI
+                    transactionModal.classList.remove('flex');
+                    transactionModal.classList.add('hidden');
+                    location.reload(); // Refresh to show new transaction
+                } else {
+                    alert(`Error: ${result.message}`);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Failed to send transaction');
+            }
+        });
+
+        // Mine Block Button
+        const mineBlockBtn = document.getElementById('mineBlockBtn');
+        mineBlockBtn.addEventListener('click', async () => {
+            try {
+                const response = await fetch('/mine', { method: 'GET' });
+                const result = await response.json();
+                
+                if (response.ok) {
+                    alert(`Block ${result.block.index} mined successfully!`);
+                    location.reload(); // Refresh to show new block
+                } else {
+                    alert(`Error: ${result.message}`);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Failed to mine block');
+            }
+        });
+
+        // Validate Blockchain Button
+        const validateBlockchainBtn = document.getElementById('validateBlockchainBtn');
+        validateBlockchainBtn.addEventListener('click', async () => {
+            try {
+                const response = await fetch('/validate', { method: 'GET' });
+                const result = await response.json();
+                
+                alert(`Blockchain Validation: ${result.message}`);
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Failed to validate blockchain');
+            }
+        });
+    </script>
+</body>
+</html>
